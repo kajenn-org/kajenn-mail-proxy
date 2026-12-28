@@ -68,7 +68,7 @@ def test_resolved_asqueel_model_preserves_domain_tables_and_keys(location, schem
     assert model.table(f"{schema}.accounts").pkeys == ["tenant_id", "id"]
     messages = model.table(f"{schema}.messages")
     assert messages.pkeys == ["pk"]
-    constraints = messages.attributes.get("constraints", ())
+    constraints = [node.attr for node in messages.structnode.value.get_item("constraints")]
     assert any(
         tuple(item["columns"].split(",")) == ("tenant_id", "id")
         and (item.get("kind") == "u" or item.get("constraint_type", "").upper() == "UNIQUE")

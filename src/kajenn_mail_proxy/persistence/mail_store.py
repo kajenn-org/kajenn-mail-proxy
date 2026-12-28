@@ -109,6 +109,9 @@ class MailStore(SyncSqlStore):
         are handled separately before sync_schema.
         """
         self.connect()
+        if self.backend == "sqlite":
+            # SQLite defers implicit BEGIN until DML. Include the first DDL in rollback.
+            self.execute("BEGIN IMMEDIATE")
         self.check_structure()
 
         # Run legacy schema migrations before sync_schema

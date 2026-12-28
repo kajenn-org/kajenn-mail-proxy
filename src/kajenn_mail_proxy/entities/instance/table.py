@@ -54,7 +54,7 @@ class InstanceTable(Table):
 
         # Bounce IMAP sync state
         c.column("bounce_last_uid", Integer)
-        c.column("bounce_last_sync", Timestamp)
+        c.column("bounce_last_sync", Integer)
         c.column("bounce_uidvalidity", Integer)
 
         # Timestamps

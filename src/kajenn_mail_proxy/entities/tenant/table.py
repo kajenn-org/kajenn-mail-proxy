@@ -31,7 +31,7 @@ class TenantsTable(Table):
         c.column("active", Integer, default=1)
         c.column("suspended_batches", String)  # Comma-separated batch codes or "*" for all
         c.column("api_key_hash", String)
-        c.column("api_key_expires_at", Timestamp)
+        c.column("api_key_expires_at", Integer)
         c.column("created_at", Timestamp, default="CURRENT_TIMESTAMP")
         c.column("updated_at", Timestamp, default="CURRENT_TIMESTAMP")
 
@@ -107,9 +107,7 @@ class TenantsTable(Table):
     def list_all(self, active_only: bool = False) -> list[dict[str, Any]]:
         """Return all tenants, optionally filtered by active status."""
         if active_only:
-            rows = self.fetch_all(
-                "SELECT * FROM tenants WHERE active = 1 ORDER BY id"
-            )
+            rows = self.select(where={"active": 1}, order_by="id")
         else:
             rows = self.select(order_by="id")
         return [self._decode_active(row) for row in rows]
@@ -206,10 +204,7 @@ class TenantsTable(Table):
         import time
 
         key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
-        tenant = self.fetch_one(
-            "SELECT * FROM tenants WHERE api_key_hash = :key_hash",
-            {"key_hash": key_hash},
-        )
+        tenant = self.select_one(where={"api_key_hash": key_hash})
         if not tenant:
             return None
 

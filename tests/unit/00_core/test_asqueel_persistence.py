@@ -36,26 +36,28 @@ async def test_runtime_operations_complete_on_the_same_worker(tmp_path, monkeypa
     assert isinstance(db.runtime, AsqueelDb)
     loop_thread = threading.get_ident()
     events = []
-    for name in ("execute", "commit", "closeConnection"):
-        original = getattr(db.runtime, name)
+    with db.runtime.open() as context:
+        context_type = type(context)
+    for name in ("execute", "commit", "close"):
+        original = getattr(context_type, name)
 
         def record(*args, _name=name, _original=original, **kwargs):
             events.append((_name, threading.get_ident()))
             return _original(*args, **kwargs)
 
-        monkeypatch.setattr(db.runtime, name, record)
+        monkeypatch.setattr(context_type, name, record)
     try:
         await db.add_tenant({"id": "worker", "name": "Worker"})
         assert events
         assert {thread for _, thread in events} == {runner.threads[-1]}
         assert runner.threads[-1] != loop_thread
         assert "commit" in [name for name, _ in events]
-        assert events[-1][0] == "closeConnection"
+        assert events[-1][0] == "close"
         events.clear()
         assert (await db.get_tenant("worker"))["name"] == "Worker"
         assert events
         assert {thread for _, thread in events} == {runner.threads[-1]}
-        assert events[-1][0] == "closeConnection"
+        assert events[-1][0] == "close"
     finally:
         await db.close()
 

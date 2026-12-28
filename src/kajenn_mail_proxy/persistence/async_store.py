@@ -44,6 +44,7 @@ class AsyncAccess:
 class AsyncStore:
     def __init__(self, store, *, run_sync=None, runtime=None):
         self._store = store
+        self._owns_runtime = runtime is None
         if runtime is not None:
             store._runtime = runtime
         self.run_sync = run_sync or asyncio.to_thread
@@ -118,6 +119,8 @@ class AsyncStore:
     async def _drain(self):
         if self._pending:
             await asyncio.gather(*tuple(self._pending), return_exceptions=True)
+        if self._owns_runtime and self._store._runtime is not None:
+            await self.run_sync(self._store._runtime.close)
         self._store.dispose()
         self._closed = True
 
