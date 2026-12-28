@@ -104,7 +104,7 @@ class SyncSqlStore:
                         }[col.type_]
                         attrs = {"dtype": dtype, "notnull": not col.nullable, "unique": col.unique}
                         if col.default is not None:
-                            attrs["sqldefault"] = (
+                            attrs["sql_default"] = (
                                 str(col.default)
                                 if not isinstance(col.default, str)
                                 or col.default == "CURRENT_TIMESTAMP"
