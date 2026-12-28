@@ -20,7 +20,7 @@ def pg_container():
             ["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"], text=True,
         ).strip()
         os.environ["DOCKER_HOST"] = endpoint
-    with PostgresContainer("postgres:15", driver="psycopg") as postgres:
+    with PostgresContainer("postgres:19", driver="psycopg") as postgres:
         yield postgres.get_connection_url().replace("postgresql+psycopg://", "postgresql://")
 
 
@@ -28,6 +28,7 @@ def reset_schema(dsn):
     import psycopg
 
     with psycopg.connect(dsn, autocommit=True) as connection:
+        assert connection.info.server_version // 10000 == 19, connection.info.server_version
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
 

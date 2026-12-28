@@ -1,7 +1,7 @@
 Kajenn Mail Proxy
 =================
 
-An asynchronous email dispatcher built as a Kajenn ``McpOpenApiApplication``.
+An asynchronous email dispatcher built as a Kajenn ``RoutedApplication``.
 Applications enqueue messages through REST or MCP; background workers deliver
 email over SMTP and report results through HTTP callbacks.
 

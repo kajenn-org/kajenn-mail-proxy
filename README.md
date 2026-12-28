@@ -4,7 +4,7 @@
 [![Tests](https://github.com/kajenn-org/kajenn-mail-proxy/actions/workflows/tests.yml/badge.svg)](https://github.com/kajenn-org/kajenn-mail-proxy/actions/workflows/tests.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-An asynchronous email dispatcher built as a Kajenn `McpOpenApiApplication`.
+An asynchronous email dispatcher built as a Kajenn `RoutedApplication`.
 Applications enqueue messages through REST or MCP; background workers deliver
 email over SMTP and report results through HTTP callbacks.
 
@@ -50,8 +50,8 @@ persistence during application startup, then stops the engine during shutdown.
 Importing the server module does not create a global engine or open a database.
 SQLite retains tables in `main` in the existing database file; PostgreSQL uses
 `public`. Compatibility schema bootstrap executes DDL through Asqueel's runtime.
-The Asqueel 0.5.1 schema migrator is not used because its SQLite `main`/ATTACH
-layout is incompatible with the existing single-file database.
+The Asqueel 0.12.1 adapter opens a context per operation. The mail service
+keeps its own schema bootstrap to preserve existing single-file databases.
 
 To build a local Docker image:
 

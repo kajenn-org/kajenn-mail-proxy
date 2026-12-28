@@ -391,7 +391,7 @@ REST API
      - Description
    * - Kajenn REST and MCP
      - Typed application operations with OpenAPI documentation and selective
-       REST/MCP exposure through ``McpOpenApiApplication``.
+       REST/MCP exposure through ``RoutedApplication``.
    * - Token Authentication
      - API authentication via ``X-API-Token`` header.
        Supports global token and per-tenant tokens.

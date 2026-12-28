@@ -69,21 +69,6 @@ jobs:
   db-integration:
     runs-on: ubuntu-latest
 
-    services:
-      postgres:
-        image: postgres:19
-        env:
-          POSTGRES_USER: test
-          POSTGRES_PASSWORD: test
-          POSTGRES_DB: test
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-
     timeout-minutes: 18
     steps:
       - name: Sample disk usage
@@ -118,9 +103,10 @@ jobs:
           PY
 
       - name: Run database integration tests
-        env:
-          GMP_DB_PATH: postgresql://test:test@localhost:5432/test
         run: |
+          # Both suites start their own disposable database from this image.
+          docker pull postgres:19
+          docker image inspect postgres:19 --format '{{index .RepoDigests 0}}'
           pytest tests/postgres_tests/ tests/unit/00_core/test_asqueel_postgresql.py -v
 
       - name: Upload coverage to Codecov

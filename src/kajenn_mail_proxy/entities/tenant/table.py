@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from ...persistence.schema import Integer, String, Table, Timestamp
@@ -31,7 +32,7 @@ class TenantsTable(Table):
         c.column("active", Integer, default=1)
         c.column("suspended_batches", String)  # Comma-separated batch codes or "*" for all
         c.column("api_key_hash", String)
-        c.column("api_key_expires_at", Integer)
+        c.column("api_key_expires_at", Timestamp)
         c.column("created_at", Timestamp, default="CURRENT_TIMESTAMP")
         c.column("updated_at", Timestamp, default="CURRENT_TIMESTAMP")
 
@@ -152,6 +153,9 @@ class TenantsTable(Table):
 
     def _decode_active(self, tenant: dict[str, Any]) -> dict[str, Any]:
         """Convert active INTEGER to bool."""
+        expiry = tenant.get("api_key_expires_at")
+        if isinstance(expiry, datetime):
+            tenant["api_key_expires_at"] = int(expiry.replace(tzinfo=timezone.utc).timestamp())
         tenant["active"] = bool(tenant.get("active", 1))
         return tenant
 
@@ -178,6 +182,9 @@ class TenantsTable(Table):
 
         raw_key = secrets.token_urlsafe(32)
         key_hash = hashlib.sha256(raw_key.encode()).hexdigest()
+        # The existing PostgreSQL schema stores UTC without a timezone.
+        expiry = (datetime.fromtimestamp(expires_at, timezone.utc).replace(tzinfo=None)
+                  if expires_at is not None and self.db.backend == "postgresql" else expires_at)
 
         self.execute(
             """
@@ -187,7 +194,7 @@ class TenantsTable(Table):
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = :tenant_id
             """,
-            {"tenant_id": tenant_id, "key_hash": key_hash, "expires_at": expires_at},
+            {"tenant_id": tenant_id, "key_hash": key_hash, "expires_at": expiry},
         )
         return raw_key
 
@@ -208,11 +215,12 @@ class TenantsTable(Table):
         if not tenant:
             return None
 
+        self._decode_active(tenant)
         expires_at = tenant.get("api_key_expires_at")
-        if expires_at and expires_at < time.time():
+        if expires_at is not None and expires_at <= time.time():
             return None  # Expired
 
-        return self._decode_active(tenant)
+        return tenant
 
     def revoke_api_key(self, tenant_id: str) -> bool:
         """Revoke the API key for a tenant.

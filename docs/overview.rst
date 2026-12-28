@@ -13,7 +13,7 @@ The service is composed of the following building blocks:
   delivery.  It exposes a coroutine-based API (`handle_command`) used by the
   HTTP layer.
 * **REST/MCP API** – served by :mod:`kajenn_mail_proxy.mail_proxy_application`, built on
-  Kajenn ``McpOpenApiApplication`` and protected by the ``X-API-Token`` header. The routes live in
+  Kajenn ``RoutedApplication`` and protected by the ``X-API-Token`` header. The routes live in
   :mod:`kajenn_mail_proxy.routers`, the request and response shapes in
   :mod:`kajenn_mail_proxy.http_schema`.
 * **AttachmentManager** – fetches attachments from multiple sources (HTTP endpoints,
