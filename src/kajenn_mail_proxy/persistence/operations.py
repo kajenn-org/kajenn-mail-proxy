@@ -105,7 +105,7 @@ class SqlOperations:
         epoch = {"tenants": "api_key_expires_at", "instance": "bounce_last_sync"}.get(table)
         if epoch and self.store.backend == "sqlite":
             names = ", ".join(
-                f"CAST({epoch} AS INTEGER) AS {epoch}" if c == epoch else self._sql_name(c)
+                f"+{epoch} AS {epoch}" if c == epoch else self._sql_name(c)
                 for c in (columns or self.store.table(table).columns.keys())
             )
         query = f"SELECT {names} FROM {self._sql_name(table)}"

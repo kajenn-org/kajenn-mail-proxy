@@ -1,6 +1,7 @@
 """Behavioral contract for Asqueel persistence and Kajenn worker ownership."""
 
 import asyncio
+from contextlib import closing
 import hashlib
 import json
 from pathlib import Path
@@ -132,7 +133,7 @@ async def test_reads_release_sqlite_transaction_locks(tmp_path):
         await db.list_messages("tenant")
 
         def independent_writer():
-            with sqlite3.connect(path, timeout=0.1) as connection:
+            with closing(sqlite3.connect(path, timeout=0.1)) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 connection.execute("UPDATE tenants SET name = ? WHERE id = ?", ("External", "tenant"))
 
@@ -190,12 +191,14 @@ async def test_legacy_main_file_and_composite_account_keys_are_preserved(tmp_pat
     hash_a = hashlib.sha256(token_a.encode()).hexdigest()
     hash_b = hashlib.sha256(b"legacy-077-test-token-b").hexdigest()
     payload = {"body": "Pending legacy message", "to": "test@example.com"}
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.executescript(fixture.read_text())
         connection.executemany(
             "INSERT INTO tenants (id,name,api_key_hash) VALUES (?,?,?)",
             [("a", "Legacy A", hash_a), ("b", "Legacy B", hash_b)],
         )
+        # Version 0.7.7 stored Unix seconds in a column declared TIMESTAMP.
+        connection.execute("UPDATE tenants SET api_key_expires_at = 1700000000 WHERE id = 'b'")
         connection.executemany(
             "INSERT INTO accounts (id,tenant_id,host,port) VALUES (?,?,?,?)",
             [("shared", "a", "smtp.a.example", 587), ("shared", "b", "smtp.b.example", 465)],
@@ -212,6 +215,8 @@ async def test_legacy_main_file_and_composite_account_keys_are_preserved(tmp_pat
     try:
         await db.init_db()
         assert (await db.get_tenant("a"))["api_key_hash"] == hash_a
+        assert (await db.get_tenant("b"))["api_key_expires_at"] == 1700000000
+        assert await db.tenants.get_tenant_by_token("legacy-077-test-token-b") is None
         assert (await db.tenants.get_tenant_by_token(token_a))["id"] == "a"
         message = await db.get_message("legacy-message", "a")
         assert message["pk"] == "legacy-message-pk"
@@ -227,7 +232,7 @@ async def test_legacy_main_file_and_composite_account_keys_are_preserved(tmp_pat
         assert (await db.get_account("b", "shared"))["host"] == "smtp.b.example"
     finally:
         await db.close()
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         assert connection.execute("SELECT host FROM accounts WHERE tenant_id='a' AND id='shared'").fetchone() == ("updated.example",)
         assert connection.execute("SELECT api_key_hash FROM tenants WHERE id='a'").fetchone() == (hash_a,)
         assert connection.execute("SELECT payload,smtp_ts FROM messages WHERE pk='legacy-message-pk'").fetchone() == (json.dumps(payload), None)
@@ -239,7 +244,7 @@ async def test_legacy_main_file_and_composite_account_keys_are_preserved(tmp_pat
 
 async def test_unsupported_partial_schema_upgrade_fails_atomically(tmp_path):
     path = tmp_path / "unsupported.db"
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.executescript("CREATE TABLE tenants (id TEXT PRIMARY KEY, name TEXT); INSERT INTO tenants VALUES ('legacy', 'Keep me');")
         before_schema = connection.execute("SELECT type,name,sql FROM sqlite_master ORDER BY type,name").fetchall()
     db = MailProxyDb(str(path), run_sync=RecordingRunner())
@@ -248,7 +253,7 @@ async def test_unsupported_partial_schema_upgrade_fails_atomically(tmp_path):
             await db.init_db()
     finally:
         await db.close()
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         assert connection.execute("SELECT type,name,sql FROM sqlite_master ORDER BY type,name").fetchall() == before_schema
         assert connection.execute("SELECT * FROM tenants").fetchall() == [("legacy", "Keep me")]
 
