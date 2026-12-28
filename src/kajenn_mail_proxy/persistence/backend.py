@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import tempfile
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 from asqueel import AsqueelDb, SqlDatabaseConfig
@@ -45,9 +46,23 @@ class SyncSqlStore:
         self.adapter = SqlOperations(self)
         self._runtime = None
         self._runtime_lock = threading.Lock()
+        self._active = threading.local()
+
+    @contextmanager
+    def session(self, **env):
+        if hasattr(self._active, "db"):
+            raise RuntimeError("Nested mail database operation")
+        with self.runtime.open(**env) as db:
+            self._active.db = db
+            try:
+                yield db
+            finally:
+                del self._active.db
 
     @property
     def runtime(self):
+        if hasattr(self._active, "db"):
+            return self._active.db
         with self._runtime_lock:
             if self._runtime is None:
                 self._runtime = AsqueelDb(self.recipe())
@@ -58,14 +73,20 @@ class SyncSqlStore:
 
         class MailDatabaseConfig(SqlDatabaseConfig):
             def main(self, root):
-                db = root.db(implementation=store.backend, conninfo=store.location)
-                tables = db.schemas().schema(store.schema).tables()
+                db = root.db(implementation="postgres" if store.backend == "postgresql" else "sqlite")
+                if store.backend == "postgresql":
+                    db.connection("main", dsn=store.location)
+                else:
+                    db.connection("main", database=store.location)
+                tables = db.packages().package(store.schema, sqlschema=store.schema, sqlprefix=False).tables()
                 for table in store.tables.values():
                     keys = [col.name for col in table.columns.values() if col.primary_key]
                     if table.name == "accounts":
                         keys = ["tenant_id", "id"]
-                    options = {"pkey": ",".join(keys)} if keys else {}
+                    options = {"pkey": keys[0] if len(keys) == 1 else "mail_key"} if keys else {}
                     model_table = tables.table(table.name, **options)
+                    if len(keys) > 1:
+                        model_table.compositeColumn("mail_key", columns=",".join(keys))
                     if table.name == "messages":
                         model_table.constraints().constraint(
                             "messages_tenant_id_id_key",

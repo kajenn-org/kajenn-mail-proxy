@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 import pytest_asyncio
 from asqueel import AsqueelDb
-from kajenn.db import AsgiDbHandlerBase
+from kajenn_db.asqueel import AsqueelDbHandler
 
 from kajenn_mail_proxy.server import build_server
 
@@ -38,9 +38,9 @@ def registered_store(context):
     server, app = context.server, context.app
     assert "mail" in server.databases, "Mail persistence must be registered in Kajenn"
     handler = server.databases["mail"]
-    assert isinstance(handler, AsgiDbHandlerBase)
+    assert isinstance(handler, AsqueelDbHandler)
     assert isinstance(app.core.db.runtime, AsqueelDb)
-    assert handler._db is app.core.db.runtime
+    assert handler.databases["mail"] is app.core.db.runtime
     assert app.core.db.run_sync == server.run_sync
     return app.core.db
 

@@ -8,6 +8,7 @@ all record values use Asqueel's portable named parameter binding.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextlib import closing
 from sqlite3 import complete_statement
 from typing import Any
 
@@ -36,13 +37,15 @@ class SqlOperations:
         return ":" + name
 
     def execute(self, query: str, params: dict[str, Any] | None = None) -> int:
-        return self.runtime.execute(query, params).rowcount
+        with closing(self.runtime.execute(query, params)) as cursor:
+            return cursor.rowcount
 
     def execute_many(self, query: str, params_list: Sequence[dict[str, Any]]) -> int:
         return sum(self.execute(query, params) for params in params_list)
 
     def fetch_all(self, query: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-        return [dict(row) for row in self.runtime.execute(query, params).rows]
+        with closing(self.runtime.execute(query, params)) as cursor:
+            return [dict(row) for row in cursor.fetchall()]
 
     def fetch_one(self, query: str, params: dict[str, Any] | None = None) -> dict[str, Any] | None:
         rows = self.fetch_all(query, params)

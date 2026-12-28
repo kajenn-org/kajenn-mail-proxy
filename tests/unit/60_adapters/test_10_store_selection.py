@@ -65,9 +65,9 @@ def test_resolved_asqueel_model_preserves_domain_tables_and_keys(location, schem
         "instance",
     }
     assert set(model.tables) == {f"{schema}.{name}" for name in expected}
-    assert model.table(f"{schema}.accounts").pkey == ("tenant_id", "id")
+    assert model.table(f"{schema}.accounts").pkeys == ["tenant_id", "id"]
     messages = model.table(f"{schema}.messages")
-    assert messages.pkey == ("pk",)
+    assert messages.pkeys == ["pk"]
     constraints = messages.attributes.get("constraints", ())
     assert any(
         tuple(item["columns"].split(",")) == ("tenant_id", "id")

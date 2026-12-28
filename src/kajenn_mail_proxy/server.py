@@ -10,6 +10,8 @@ from typing import Any
 from kajenn import AsgiServer
 from kajenn.config import AsgiConfigBuilder
 
+from kajenn_db.asqueel import AsqueelDbHandler
+
 from .asqueel_db import MailDatabase
 from .configuration import BounceSettings, CacheSettings, EngineSettings
 from .mail_proxy_application import MailProxyApplication
@@ -58,7 +60,9 @@ def build_server(
             cfg = root.configuration()
             cfg.server().tasks(enabled=False)
             if core is None and persistence is None:
-                cfg.databases().database(code="mail", db_class=MailDatabase, connection_string=location)
+                cfg.databases(handler_class=AsqueelDbHandler).database(
+                    code="mail", db_class=MailDatabase, source=location
+                )
             app = cfg.applications().application(
                 code="mailproxy",
                 mount="mailproxy",

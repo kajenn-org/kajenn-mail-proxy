@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 from genro_routes import route
 from kajenn import Avatar
-from kajenn.applications.mcp import McpOpenApiApplication
+from kajenn import RoutedApplication
 from kajenn.exceptions import HTTPBadRequest, HTTPException, HTTPForbidden, HTTPUnauthorized
 from kajenn.middleware.base import headers_dict
 from kajenn.response import Response
@@ -32,9 +32,10 @@ if TYPE_CHECKING:
 __all__ = ["ADMIN_TAG", "API_TOKEN_HEADER", "TENANT_TAG", "MailProxyApplication"]
 
 
-class MailProxyApplication(McpOpenApiApplication):
+class MailProxyApplication(RoutedApplication):
     """kajenn application exposing the mail-proxy v1 REST contract."""
 
+    http_channel = "rest"
     code = "mailproxy"
     mount = "mailproxy"
     grammar = MailProxyGrammar
@@ -78,7 +79,7 @@ class MailProxyApplication(McpOpenApiApplication):
             persistence = self._persistence
             if persistence is None:
                 handler = self.server.databases.get(self.db_name) if self.db_name else None
-                runtime = handler.store.runtime if handler is not None else None
+                runtime = handler.databases[self.db_name] if handler is not None else None
                 persistence = MailProxyDb(db_path, run_sync=self.server.run_sync, runtime=runtime)
             self._core = MailProxy(
                 persistence=persistence,
