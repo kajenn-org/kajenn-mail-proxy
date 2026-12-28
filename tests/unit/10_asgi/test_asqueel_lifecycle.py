@@ -28,6 +28,11 @@ async def running_server(tmp_path):
     await server.lifespan.startup()
     context = SimpleNamespace(server=server, app=server.applications["mailproxy"], stopped=False)
     try:
+        # Server startup only schedules application activation. The initial
+        # database operations must finish before measuring pending work.
+        async with asyncio.timeout(10):
+            while not server.is_enabled("mailproxy"):
+                await asyncio.sleep(0.01)
         yield context
     finally:
         if not context.stopped:
