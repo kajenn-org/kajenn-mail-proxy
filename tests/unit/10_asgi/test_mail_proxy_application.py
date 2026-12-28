@@ -67,7 +67,7 @@ def asgi_server(tmp_path_factory):
     thread.start()
 
     deadline = time.monotonic() + 30
-    while not uv_server.started:
+    while not uv_server.started or not server.is_enabled("mailproxy"):
         if time.monotonic() > deadline or not thread.is_alive():
             raise RuntimeError("asgi test server did not start within 30s")
         time.sleep(0.05)

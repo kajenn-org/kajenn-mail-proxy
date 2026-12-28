@@ -5,6 +5,8 @@
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import asyncio
+
 import httpx
 import pytest
 import pytest_asyncio
@@ -50,6 +52,7 @@ def core():
         start=AsyncMock(),
         stop=AsyncMock(),
         db=SimpleNamespace(
+            instance=SimpleNamespace(ensure_instance=AsyncMock(return_value={}), get_bounce_config=AsyncMock(return_value={})),
             tenants=SimpleNamespace(get_tenant_by_token=AsyncMock(side_effect=tenant_by_token))
         ),
     )
@@ -60,10 +63,17 @@ async def client(core):
     server = AsgiServer(
         applications=[(MailProxyApplication, {"core": core, "api_token": ADMIN_TOKEN})]
     )
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=server), base_url="http://test/mailproxy/"
-    ) as client:
-        yield client
+    await server.lifespan.startup()
+    try:
+        async with asyncio.timeout(5):
+            while not server.is_enabled("mailproxy"):
+                await asyncio.sleep(0.01)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=server), base_url="http://test/mailproxy/"
+        ) as client:
+            yield client
+    finally:
+        await server.lifespan.shutdown()
 
 
 async def rpc(client, method, params=None, token=ADMIN_TOKEN):

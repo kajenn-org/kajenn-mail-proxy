@@ -11,12 +11,12 @@ from kajenn_mail_proxy.persistence.backend import SyncSqlStore
 @pytest.fixture
 def sql(tmp_path):
     store = SyncSqlStore(str(tmp_path / "operations.db"))
-    store.runtime.acquire()
     try:
-        yield store.adapter
+        with store.session() as db:
+            yield store.adapter
+            db.rollback()
     finally:
-        store.runtime.rollback()
-        store.runtime.closeConnection()
+        store.runtime.close()
         store.dispose()
 
 

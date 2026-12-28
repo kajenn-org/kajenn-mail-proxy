@@ -22,7 +22,7 @@ def asqueel_pg_dsn():
     container = subprocess.check_output([
         "docker", "run", "--detach", "--rm", "--publish", "127.0.0.1::5432",
         "--env", "POSTGRES_PASSWORD=test-only-password", "--env", "POSTGRES_DB=mailtest",
-        "postgres:17",
+        "postgres:19",
     ], text=True).strip()
     try:
         port = subprocess.check_output(["docker", "port", container, "5432/tcp"], text=True).strip().rsplit(":", 1)[1]
@@ -45,6 +45,7 @@ def asqueel_pg_dsn():
 @pytest.fixture
 def clean_pg_dsn(asqueel_pg_dsn):
     with psycopg.connect(asqueel_pg_dsn, autocommit=True) as connection:
+        assert connection.info.server_version // 10000 == 19, connection.info.server_version
         connection.execute("DROP SCHEMA public CASCADE")
         connection.execute("CREATE SCHEMA public")
     return asqueel_pg_dsn
@@ -133,6 +134,12 @@ async def test_postgresql_legacy_077_preserves_auth_and_queue(clean_pg_dsn):
         assert await db.count_pending_messages("legacy") == 1
         events = await db.get_events_for_message("legacy-pk")
         assert len(events) == 1 and events[0]["event_type"] == "deferred"
+        expired = await db.tenants.create_api_key("legacy", expires_at=1700000000)
+        assert (await db.get_tenant("legacy"))["api_key_expires_at"] == 1700000000
+        assert await db.tenants.get_tenant_by_token(expired) is None
+        await db.instance.ensure_instance()
+        await db.instance.update_bounce_sync_state(last_uid=12, last_sync=1700000000)
+        assert (await db.instance.get_bounce_config())["last_sync"] == 1700000000
     finally:
         await db.close()
     with psycopg.connect(clean_pg_dsn) as connection:

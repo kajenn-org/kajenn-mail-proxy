@@ -44,6 +44,7 @@ class AsyncAccess:
 class AsyncStore:
     def __init__(self, store, *, run_sync=None, runtime=None):
         self._store = store
+        self._owns_runtime = runtime is None
         if runtime is not None:
             store._runtime = runtime
         self.run_sync = run_sync or asyncio.to_thread
@@ -90,27 +91,16 @@ class AsyncStore:
         return await self._invoke(partial(operation, self._store), tenant_id=tenant_id)
 
     def _work(self, operation, tenant_id):
-        db = self.runtime
-        db.acquire()
-        try:
-            with db.tempEnv(tenant_id=tenant_id):
-                if self._store.backend == "postgresql":
-                    db.execute("SET LOCAL search_path TO public")
-                result = operation()
-                if inspect.isawaitable(result):
-                    if inspect.iscoroutine(result):
-                        result.close()
-                    raise TypeError("Database units of work must be synchronous")
-                db.commit()
-                return result
-        except BaseException as error:
-            try:
-                db.rollback()
-            except BaseException as rollback_error:
-                error.add_note(f"Rollback failed: {rollback_error}")
-            raise
-        finally:
-            db.closeConnection()
+        with self._store.session(tenant_id=tenant_id) as db:
+            if self._store.backend == "postgresql":
+                db.execute("SET LOCAL search_path TO public").close()
+            result = operation()
+            if inspect.isawaitable(result):
+                if inspect.iscoroutine(result):
+                    result.close()
+                raise TypeError("Database units of work must be synchronous")
+            db.commit()
+            return result
 
     async def _invoke(self, operation, *, tenant_id=None):
         if self._closing or self._closed:
@@ -129,6 +119,8 @@ class AsyncStore:
     async def _drain(self):
         if self._pending:
             await asyncio.gather(*tuple(self._pending), return_exceptions=True)
+        if self._owns_runtime and self._store._runtime is not None:
+            await self.run_sync(self._store._runtime.close)
         self._store.dispose()
         self._closed = True
 

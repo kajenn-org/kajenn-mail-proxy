@@ -72,7 +72,7 @@ async def test_recipe_overrides_environment_and_creates_engine_at_startup(monkey
     assert app.api_token == "recipe-token"
     await app.on_startup()
     database.assert_called_once_with(
-        str(path), run_sync=server.run_sync, runtime=server.databases["mail"]._db
+        str(path), run_sync=server.run_sync, runtime=server.databases["mail"].databases["mail"]
     )
     kwargs = constructor.call_args.kwargs
     assert kwargs["persistence"] is persistence

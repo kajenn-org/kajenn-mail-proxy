@@ -5,7 +5,7 @@ API Reference
 Kajenn REST, MCP and OpenAPI
 ----------------------------
 
-``MailProxyApplication`` extends Kajenn ``McpOpenApiApplication``. The
+``MailProxyApplication`` extends Kajenn ``RoutedApplication``. The
 compatibility REST base URL is ``http://localhost:8000/mailproxy/v1``.
 Endpoint names such as ``POST /commands/add-messages`` throughout this page
 are relative to that base. Typed semantic operations live under

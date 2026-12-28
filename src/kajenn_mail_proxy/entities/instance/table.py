@@ -63,7 +63,10 @@ class InstanceTable(Table):
 
     def get_instance(self) -> dict[str, Any] | None:
         """Get the singleton instance configuration."""
-        return self.select_one(where={"id": 1})
+        row = self.select_one(where={"id": 1})
+        if row and isinstance(row.get("bounce_last_sync"), datetime):
+            row["bounce_last_sync"] = int(row["bounce_last_sync"].replace(tzinfo=timezone.utc).timestamp())
+        return row
 
     def ensure_instance(self) -> dict[str, Any]:
         """Get or create the singleton instance configuration."""
@@ -172,7 +175,8 @@ class InstanceTable(Table):
         """Update bounce IMAP sync state after processing."""
         updates: dict[str, Any] = {
             "bounce_last_uid": last_uid,
-            "bounce_last_sync": last_sync,
+            "bounce_last_sync": (datetime.fromtimestamp(last_sync, timezone.utc).replace(tzinfo=None)
+                                 if self.db.backend == "postgresql" else last_sync),
         }
         if uidvalidity is not None:
             updates["bounce_uidvalidity"] = uidvalidity

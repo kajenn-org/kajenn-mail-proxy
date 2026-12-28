@@ -8,6 +8,7 @@ all record values use Asqueel's portable named parameter binding.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from contextlib import closing
 from sqlite3 import complete_statement
 from typing import Any
 
@@ -36,13 +37,15 @@ class SqlOperations:
         return ":" + name
 
     def execute(self, query: str, params: dict[str, Any] | None = None) -> int:
-        return self.runtime.execute(query, params).rowcount
+        with closing(self.runtime.execute(query, params)) as cursor:
+            return cursor.rowcount
 
     def execute_many(self, query: str, params_list: Sequence[dict[str, Any]]) -> int:
         return sum(self.execute(query, params) for params in params_list)
 
     def fetch_all(self, query: str, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-        return [dict(row) for row in self.runtime.execute(query, params).rows]
+        with closing(self.runtime.execute(query, params)) as cursor:
+            return [dict(row) for row in cursor.fetchall()]
 
     def fetch_one(self, query: str, params: dict[str, Any] | None = None) -> dict[str, Any] | None:
         rows = self.fetch_all(query, params)
@@ -97,6 +100,14 @@ class SqlOperations:
         limit: int | None = None,
     ) -> list[dict[str, Any]]:
         names = ", ".join(self._sql_name(c) for c in columns) if columns else "*"
+        # Old SQLite files declare these Unix seconds as TIMESTAMP. Use an
+        # expression so sqlite3 does not try to parse the number as an ISO date.
+        epoch = {"tenants": "api_key_expires_at", "instance": "bounce_last_sync"}.get(table)
+        if epoch and self.store.backend == "sqlite":
+            names = ", ".join(
+                f"+{epoch} AS {epoch}" if c == epoch else self._sql_name(c)
+                for c in (columns or self.store.table(table).columns.keys())
+            )
         query = f"SELECT {names} FROM {self._sql_name(table)}"
         if where:
             query += " WHERE " + " AND ".join(

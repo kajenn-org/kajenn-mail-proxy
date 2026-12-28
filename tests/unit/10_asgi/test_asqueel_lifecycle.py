@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 import pytest_asyncio
 from asqueel import AsqueelDb
-from kajenn.db import AsgiDbHandlerBase
+from kajenn_db.asqueel import AsqueelDbHandler
 
 from kajenn_mail_proxy.server import build_server
 
@@ -28,6 +28,11 @@ async def running_server(tmp_path):
     await server.lifespan.startup()
     context = SimpleNamespace(server=server, app=server.applications["mailproxy"], stopped=False)
     try:
+        # Server startup only schedules application activation. The initial
+        # database operations must finish before measuring pending work.
+        async with asyncio.timeout(10):
+            while not server.is_enabled("mailproxy"):
+                await asyncio.sleep(0.01)
         yield context
     finally:
         if not context.stopped:
@@ -38,9 +43,9 @@ def registered_store(context):
     server, app = context.server, context.app
     assert "mail" in server.databases, "Mail persistence must be registered in Kajenn"
     handler = server.databases["mail"]
-    assert isinstance(handler, AsgiDbHandlerBase)
+    assert isinstance(handler, AsqueelDbHandler)
     assert isinstance(app.core.db.runtime, AsqueelDb)
-    assert handler._db is app.core.db.runtime
+    assert handler.databases["mail"] is app.core.db.runtime
     assert app.core.db.run_sync == server.run_sync
     return app.core.db
 
